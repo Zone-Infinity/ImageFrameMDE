@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question about the project
+    url: https://deepwiki.com/Zone-Infinity/ImageFrameMDE
+    about: DeepWiki can answer questions about how the code works.
+  - name: Report a credential leak or code-execution vulnerability privately
+    url: https://github.com/Zone-Infinity/ImageFrameMDE/security/advisories/new
+    about: For issues that shouldn't be public. Everything else goes in a normal bug report.

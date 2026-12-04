@@ -1,0 +1,80 @@
+name: Build
+
+# Pull requests → build, attach the jar to the run as an artifact
+# Push to main  → build, update the "Latest Snapshot" pre-release
+# Push tag v*   → build, publish a GitHub release for that tag
+
+on:
+  pull_request:
+  push:
+    branches: [ "main" ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # needed to create releases; PRs from forks still get a read-only token
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Work out version
+        id: jar
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then
+            VERSION="${REF_NAME#v}"                      # v1.1 -> 1.1
+          else
+            BASE=$(grep '^version=' gradle.properties | cut -d= -f2)
+            VERSION="${BASE}+build${RUN_NUMBER}"         # 1.0+build42
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "name=ImageFrameMDE-$VERSION.jar" >> "$GITHUB_OUTPUT"
+
+      - name: Build plugin
+        run: ./gradlew build -Pversion="${{ steps.jar.outputs.version }}"
+
+      - name: Upload jar as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.jar.outputs.name }}
+          path: build/libs/${{ steps.jar.outputs.name }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish snapshot pre-release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: snapshot
+          name: Latest Snapshot
+          prerelease: true
+          body: |
+            Build: ${{ github.run_number }}
+
+            Commit: https://github.com/${{ github.repository }}/commit/${{ github.sha }}
+          files: build/libs/${{ steps.jar.outputs.name }}
+
+      - name: Publish tagged release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ImageFrameMDE ${{ github.ref_name }}
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }} # e.g. v1.1-beta.1
+          files: build/libs/${{ steps.jar.outputs.name }}

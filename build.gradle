@@ -5,7 +5,6 @@ plugins {
 }
 
 group = 'me.isoham.imageframe.mde'
-version = '1.0'
 
 repositories {
     mavenCentral()

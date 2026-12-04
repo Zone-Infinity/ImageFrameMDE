@@ -1,0 +1,53 @@
+name: Bug report
+description: Something isn't working, or a player can get around moderation
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! If this could leak a bot token or allow code execution, please use
+        [private vulnerability reporting](https://github.com/Zone-Infinity/ImageFrameMDE/security/advisories/new) instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands, URLs and Discord actions.
+      placeholder: |
+        1. Run `/imageframe create test https://... 1 1`
+        2. Click Approve in Discord
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: plugin-version
+    attributes:
+      label: ImageFrameMDE build
+      description: The build number from the release jar name, e.g. `1.0+build42`
+    validations:
+      required: true
+  - type: input
+    id: server-version
+    attributes:
+      label: Server software and version
+      placeholder: Paper 1.21.11 build 123
+    validations:
+      required: true
+  - type: input
+    id: imageframe-version
+    attributes:
+      label: ImageFrame version
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Console output or stack traces. **Remove your bot token** before pasting.
+      render: shell
