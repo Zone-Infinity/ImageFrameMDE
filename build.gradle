@@ -32,6 +32,10 @@ tasks {
     shadowJar {
         archiveClassifier.set("")
 
+        from("LICENSE") {
+            rename { "LICENSE_ImageFrameMDE" }
+        }
+
         relocate "net.dv8tion.jda", "me.isoham.imageframe.mde.libs.jda"
         relocate "okhttp3", "me.isoham.imageframe.mde.libs.okhttp"
         relocate "okio", "me.isoham.imageframe.mde.libs.okio"
