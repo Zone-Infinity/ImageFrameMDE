@@ -3,7 +3,9 @@
 **ImageFrame Moderation on Discord Extension**: let Discord moderators approve player images before they show up in your Minecraft world.
 
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/Zone-Infinity/ImageFrameMDE)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: GPL v3 or later](https://img.shields.io/badge/License-GPLv3%2B-blue.svg)](LICENSE)
+
+> This is an unofficial addon for ImageFrame.
 
 [ImageFrame](https://www.spigotmc.org/resources/imageframe-load-images-on-maps-item-frames-support-gifs-map-markers-survival-friendly.106031/)
 lets players load any image from a URL onto maps and item frames. On a public server, that means anyone can put
@@ -136,4 +138,7 @@ See [SECURITY.md](SECURITY.md) for reporting security problems.
 
 ## License
 
-[MIT](LICENSE) © 2026 iSoham
+Copyright © 2026 Soham Dokhale (iSoham, Zone-Infinity)
+
+ImageFrameMDE is free software, licensed under the [GNU General Public License v3.0](LICENSE) or (at your option)
+any later version (`GPL-3.0-or-later`). It comes with no warranty.
