@@ -19,6 +19,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 
 /**
  * Moderation decisions are reversible.
@@ -64,8 +65,7 @@ public class ModerationManager {
 
             return status;
         } catch (Exception e) {
-            // TODO: Proper logging
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Failed to look up image moderation status", e);
             return URLStatus.UNKNOWN;
         }
     }
@@ -93,8 +93,8 @@ public class ModerationManager {
         try {
             requestRepository.insert(request);
         } catch (Exception e) {
-            // TODO: Log this properly
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE,
+                    "Failed to save moderation request " + id + " for player " + request.playerName(), e);
         }
 
         return id;
@@ -136,8 +136,9 @@ public class ModerationManager {
                                     plugin.getLogger().warning("No target found while dispatching command: " + player.getName());
                                 }
                             } catch (CommandException e) {
-                                plugin.getLogger().warning("Exception while dispatching command, Report!");
-                                e.printStackTrace();
+                                plugin.getLogger().log(Level.SEVERE,
+                                        "Failed to dispatch approved image command for request " + requestId
+                                                + " and player " + req.playerName(), e);
                             }
                         }
                 );
@@ -148,8 +149,7 @@ public class ModerationManager {
 
             return true;
         } catch (Exception e) {
-            // TODO: Log this properly
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Failed to approve moderation request " + requestId, e);
             return false;
         }
     }
@@ -211,8 +211,7 @@ public class ModerationManager {
 
             return true;
         } catch (Exception e) {
-            // TODO: Log this properly
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Failed to reject moderation request " + requestId, e);
             return false;
         }
     }
@@ -227,8 +226,7 @@ public class ModerationManager {
                     + pendingHashes.size());
 
         } catch (Exception e) {
-            // TODO: Log this properly
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Failed to load pending moderation caches at startup", e);
         }
     }
 
