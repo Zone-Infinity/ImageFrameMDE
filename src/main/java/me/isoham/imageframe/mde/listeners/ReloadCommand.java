@@ -1,7 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Soham Dokhale (iSoham, Zone-Infinity)
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-
 package me.isoham.imageframe.mde.listeners;
 
 import me.isoham.imageframe.mde.config.Config;
@@ -30,14 +28,12 @@ public class ReloadCommand implements CommandExecutor {
 
         if (!sender.hasPermission("imageframemde.reload")) {
             sender.sendMessage(Component.text("You do not have permission to run this command.",NamedTextColor.RED));
-
             return true;
         }
 
         config.reload();
 
-        sender.sendMessage(
-                Component.text("ImageFrameMDE configuration reloaded.",NamedTextColor.GREEN));
+        sender.sendMessage(Component.text("ImageFrameMDE configuration reloaded.",NamedTextColor.GREEN));
 
         return true;
     }
