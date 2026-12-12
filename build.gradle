@@ -6,6 +6,13 @@ plugins {
 
 group = 'me.isoham.imageframe.mde'
 
+def mockito = "org.mockito:mockito-core:5.23.0"
+
+configurations {
+    testImplementation.extendsFrom(compileOnly)
+    mockitoAgent
+}
+
 repositories {
     mavenCentral()
     maven {
@@ -25,6 +32,12 @@ dependencies {
     }
 
     implementation("org.xerial:sqlite-jdbc:3.46.0.0")
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testImplementation(mockito)
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
+    mockitoAgent(mockito) {
+        transitive = false
+    }
 }
 
 tasks {
@@ -51,6 +64,13 @@ tasks {
 
     build {
         dependsOn(shadowJar)
+    }
+
+    test {
+        useJUnitPlatform()
+        jvmArgumentProviders.add({
+            ["-javaagent:${configurations.mockitoAgent.singleFile}".toString()]
+        } as org.gradle.process.CommandLineArgumentProvider)
     }
 
     runServer {
