@@ -1,22 +1,29 @@
 // SPDX-FileCopyrightText: 2026 Soham Dokhale (iSoham, Zone-Infinity)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+
 package me.isoham.imageframe.mde.config;
 
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.Component;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class MessageConfig {
 
     private final JavaPlugin plugin;
+    private final MessageParser parser;
 
     public MessageConfig(JavaPlugin plugin) {
         this.plugin = plugin;
+        this.parser = new MessageParser();
     }
 
-    public String get(Message message) {
-        String raw = plugin.getConfig().getString(message.path, message.defaultMessage);
-        return ChatColor.translateAlternateColorCodes('&', raw);
+    public Component get(Message message) {
+        String raw = plugin.getConfig().getString(
+                message.path,
+                message.defaultMessage
+        );
+
+        return parser.parse(raw);
     }
 
     public enum Message {
