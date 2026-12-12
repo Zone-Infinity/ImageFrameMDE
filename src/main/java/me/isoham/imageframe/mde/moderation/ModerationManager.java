@@ -65,7 +65,7 @@ public class ModerationManager {
 
             return status;
         } catch (Exception e) {
-            plugin.getLogger().log(Level.SEVERE, "Failed to look up image moderation status", e);
+            plugin.getLogger().log(Level.SEVERE, "Failed to look up image moderation status for hash " + hash, e);
             return URLStatus.UNKNOWN;
         }
     }

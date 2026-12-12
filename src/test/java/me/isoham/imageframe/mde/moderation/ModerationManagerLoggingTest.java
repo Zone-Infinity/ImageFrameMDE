@@ -56,11 +56,12 @@ class ModerationManagerLoggingTest {
 
     @Test
     void logsStatusLookupFailureAndReturnsUnknown() throws Exception {
-        when(urls.getStatus("image-hash")).thenThrow(failure);
+        String hash = "image-hash";
+        when(urls.getStatus(hash)).thenThrow(failure);
 
-        assertEquals(URLStatus.UNKNOWN, manager.check("image-hash"));
+        assertEquals(URLStatus.UNKNOWN, manager.check(hash));
 
-        verifySevere("Failed to look up image moderation status", failure);
+        verifySevere("Failed to look up image moderation status for hash " + hash, failure);
     }
 
     @Test
