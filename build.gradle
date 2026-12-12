@@ -1,22 +1,26 @@
 plugins {
     id 'java'
-    id("xyz.jpenilla.run-paper") version "2.3.1"
-    id("io.github.goooler.shadow") version "8.1.7"
+    id("xyz.jpenilla.run-paper") version "3.1.0"
+    id("com.gradleup.shadow") version "9.6.1"
 }
 
 group = 'me.isoham.imageframe.mde'
 
 repositories {
     mavenCentral()
+
     maven {
-        name = "spigotmc-repo"
-        url = "https://hub.spigotmc.org/nexus/content/repositories/snapshots/"
+        name = "papermc"
+        url = "https://repo.papermc.io/repository/maven-public/"
     }
-    maven { url = 'https://repo.loohpjames.com/repository' }
+
+    maven {
+        url = "https://repo.loohpjames.com/repository"
+    }
 }
 
 dependencies {
-    compileOnly("org.spigotmc:spigot-api:1.21-R0.1-SNAPSHOT")
+    compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
     compileOnly("com.loohp:ImageFrame:1.8.7.4")
 
     implementation("net.dv8tion:JDA:6.3.2") {
