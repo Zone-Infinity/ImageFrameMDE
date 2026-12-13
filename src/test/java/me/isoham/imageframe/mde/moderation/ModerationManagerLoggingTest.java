@@ -19,6 +19,7 @@ import org.bukkit.scheduler.BukkitScheduler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import net.kyori.adventure.text.Component;
 
 import java.sql.SQLException;
 import java.util.Optional;
@@ -113,7 +114,7 @@ class ModerationManagerLoggingTest {
         BukkitScheduler scheduler = mock(BukkitScheduler.class);
         MessageConfig messages = mock(MessageConfig.class);
         when(config.getMessages()).thenReturn(messages);
-        when(messages.get(MessageConfig.Message.MODERATION_APPROVED)).thenReturn("Approved");
+        when(messages.get(MessageConfig.Message.MODERATION_APPROVED)).thenReturn(Component.text("Approved"));
 
         String command = "imageframe create example https://example.invalid/image";
         var request = new ModerationRequest("request-1", playerId.toString(), "TestPlayer",
