@@ -6,6 +6,7 @@ package me.isoham.imageframe.mde;
 import me.isoham.imageframe.mde.config.Config;
 import me.isoham.imageframe.mde.discord.DiscordService;
 import me.isoham.imageframe.mde.listeners.CommandInterceptor;
+import me.isoham.imageframe.mde.listeners.DecisionDeliveryListener;
 import me.isoham.imageframe.mde.listeners.ReloadCommand;
 import me.isoham.imageframe.mde.moderation.ModerationManager;
 import me.isoham.imageframe.mde.storage.DatabaseManager;
@@ -49,6 +50,7 @@ public final class ImageFrameMDE extends JavaPlugin {
             // Register event listeners for new/updated images
             // getServer().getPluginManager().registerEvents(new ImageMapListener(), this);
             getServer().getPluginManager().registerEvents(new CommandInterceptor(moderationManager, discordService, config), this);
+            getServer().getPluginManager().registerEvents(new DecisionDeliveryListener(this, moderationManager), this);
 
             getCommand("mdereload").setExecutor(new ReloadCommand(config));
         } catch (Exception e) {

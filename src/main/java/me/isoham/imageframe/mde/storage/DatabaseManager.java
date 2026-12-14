@@ -8,6 +8,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.File;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.Statement;
 
 public class DatabaseManager {
@@ -27,6 +28,7 @@ public class DatabaseManager {
 
         configureSQLite();
         createTables();
+        migrate();
     }
 
     private void configureSQLite() throws Exception {
@@ -67,6 +69,35 @@ public class DatabaseManager {
                     CREATE INDEX IF NOT EXISTS idx_requests_player_status
                     ON requests(player_uuid, status)
                     """);
+        }
+    }
+
+    /**
+     * Upgrades existing databases. The applied version is kept in SQLite's {@code user_version}
+     * header field, so each step runs exactly once per database.
+     */
+    private void migrate() throws Exception {
+        int version;
+        try (Statement stmt = connection.createStatement();
+             ResultSet rs = stmt.executeQuery("PRAGMA user_version")) {
+            version = rs.next() ? rs.getInt(1) : 0;
+        }
+
+        if (version < 1) {
+            // requests.delivered existed before anything wrote it, so every finished request reads as
+            // undelivered. Those decisions were already handled by the old code (or dropped, for
+            // offline players); mark them delivered so they aren't replayed when players join.
+            connection.setAutoCommit(false);
+            try (Statement stmt = connection.createStatement()) {
+                stmt.executeUpdate("UPDATE requests SET delivered = TRUE WHERE status != 'PENDING'");
+                stmt.execute("PRAGMA user_version = 1");
+                connection.commit();
+            } catch (Exception e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
         }
     }
 

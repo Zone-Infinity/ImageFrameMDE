@@ -40,6 +40,8 @@ Decisions are stored per URL, so an image only needs to be moderated once for th
 - Intercepts `/imageframe create`, `overlay` and `refresh` commands that include an image URL
 - Discord moderation messages with image preview and one-click **Approve / Reject**
 - Reversible decisions: rejecting a previously approved image deletes the map in-game
+- Offline players aren't left out: decisions made while they're away are delivered when they join, and approved
+  commands run then
 - URL host whitelist (Discord CDN and Minecraft textures by default)
 - Per-player limit on pending requests
 - Customisable player messages with `&` colour codes
@@ -113,14 +115,15 @@ messages:
 Everything lives in `plugins/ImageFrameMDE/database.db` (SQLite):
 
 - **`urls`**: the final moderation decision for each image URL (keyed by its SHA-256 hash).
-- **`requests`**: moderation request history. Finished requests older than 30 days are cleaned up on startup.
+- **`requests`**: moderation request history, including whether the player has been told about the decision
+  (`delivered`). Finished requests older than 30 days are cleaned up on startup, so a decision is only delivered
+  if the player joins within that time.
 
 ## Known limitations
 
 These are tracked as issues, and help is welcome:
 
 - Some CDNs let the file behind a URL change, so a previously approved URL can later serve a different image.
-- If a request is approved while the player is offline, their command isn't re-run and they aren't notified.
 
 See the [open issues](https://github.com/Zone-Infinity/ImageFrameMDE/issues) for the full list.
 
