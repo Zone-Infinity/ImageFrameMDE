@@ -19,21 +19,14 @@ public class ReloadCommand implements CommandExecutor {
     }
 
     @Override
-    public boolean onCommand(
-            @NonNull CommandSender sender,
-            @NonNull Command command,
-            @NonNull String label,
-            @NonNull String[] args
-    ) {
-
+    public boolean onCommand(@NonNull CommandSender sender, @NonNull Command command, @NonNull String label, @NonNull String[] args) {
         if (!sender.hasPermission("imageframemde.reload")) {
-            sender.sendMessage(Component.text("You do not have permission to run this command.",NamedTextColor.RED));
+            sender.sendMessage(Component.text("You do not have permission to run this command.", NamedTextColor.RED));
             return true;
         }
 
         config.reload();
-
-        sender.sendMessage(Component.text("ImageFrameMDE configuration reloaded.",NamedTextColor.GREEN));
+        sender.sendMessage(Component.text("ImageFrameMDE configuration reloaded.", NamedTextColor.GREEN));
 
         return true;
     }

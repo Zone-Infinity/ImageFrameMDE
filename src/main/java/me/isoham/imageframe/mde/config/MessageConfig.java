@@ -16,11 +16,7 @@ public class MessageConfig {
     }
 
     public Component get(Message message) {
-        String raw = plugin.getConfig().getString(
-                message.path,
-                message.defaultMessage
-        );
-
+        String raw = plugin.getConfig().getString(message.path, message.defaultMessage);
         return parser.parse(raw);
     }
 

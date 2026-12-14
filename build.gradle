@@ -15,15 +15,11 @@ configurations {
 
 repositories {
     mavenCentral()
-
     maven {
         name = "papermc"
         url = "https://repo.papermc.io/repository/maven-public/"
     }
-
-    maven {
-        url = "https://repo.loohpjames.com/repository"
-    }
+    maven { url = "https://repo.loohpjames.com/repository" }
 }
 
 dependencies {

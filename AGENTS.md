@@ -53,7 +53,7 @@ Request flow:
   Discord code must go through `Bukkit.getScheduler().runTask(plugin, ...)`. Database calls currently run on
   whichever thread triggered them.
 - **Shading:** JDA, OkHttp, Okio and Jackson are relocated under `me.isoham.imageframe.mde.libs.*` in
-  `build.gradle`. If you add a runtime dependency, shade and relocate it too. Spigot and ImageFrame are
+  `build.gradle`. If you add a runtime dependency, shade and relocate it too. Paper API and ImageFrame are
   `compileOnly`.
 - **Database schema:** servers already have `database.db` files. Never edit the existing `CREATE TABLE` statements
   in a way that breaks them. Add migrations (for example `ALTER TABLE` guarded by a schema version) instead.

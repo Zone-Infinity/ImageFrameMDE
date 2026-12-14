@@ -49,7 +49,7 @@ Decisions are stored per URL, so an image only needs to be moderated once for th
 
 | Requirement | Version                 |
 |-------------|-------------------------|
-| Server      | Paper / Spigot 1.21.11  |
+| Server      | Paper 1.21.11           |
 | Java        | 21                      |
 | ImageFrame  | 1.8.7.4 or newer        |
 | Discord     | A bot token and a text channel the bot can post in |

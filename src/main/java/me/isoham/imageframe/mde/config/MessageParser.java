@@ -26,6 +26,9 @@ public class MessageParser {
             return Component.empty();
         }
 
+		// MiniMessage throws on '§', so treat it like '&'.
+        message = message.replace('§', '&');
+
         // Preserve existing Bukkit-style colour codes.
         if (LEGACY_FORMATTING.matcher(message).find()) {
             return LEGACY_SERIALIZER.deserialize(message);

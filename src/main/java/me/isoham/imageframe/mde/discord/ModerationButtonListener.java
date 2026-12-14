@@ -10,7 +10,6 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
 import java.awt.*;
 
-// TODO: USE Kyori.Adventure!!!!!
 public class ModerationButtonListener extends ListenerAdapter {
     private final ModerationManager moderationManager;
 
