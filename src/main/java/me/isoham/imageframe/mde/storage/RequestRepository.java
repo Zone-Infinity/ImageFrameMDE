@@ -46,22 +46,64 @@ public class RequestRepository {
                     return Optional.empty();
                 }
 
-                return Optional.of(new ModerationRequest(
-                        rs.getString("id"),
-                        rs.getString("player_uuid"),
-                        rs.getString("player_name"),
-                        rs.getString("command"),
-                        rs.getString("url"),
-                        rs.getString("hash"),
-                        RequestStatus.valueOf(rs.getString("status")),
-                        rs.getLong("created_at")
-                ));
+                return Optional.of(read(rs));
             }
         }
     }
 
+    /**
+     * Requests of this player that a moderator has decided on but that the player hasn't been
+     * told about yet, oldest first.
+     */
+    public List<ModerationRequest> findUndelivered(UUID playerUUID) throws Exception {
+        String sql = """
+                SELECT * FROM requests
+                WHERE player_uuid = ?
+                AND status != 'PENDING'
+                AND delivered = FALSE
+                ORDER BY created_at
+                """;
+
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, playerUUID.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                List<ModerationRequest> requests = new ArrayList<>();
+                while (rs.next()) {
+                    requests.add(read(rs));
+                }
+                return requests;
+            }
+        }
+    }
+
+    public void markDelivered(String id) throws Exception {
+        String sql = "UPDATE requests SET delivered = TRUE WHERE id=?";
+
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, id);
+            ps.executeUpdate();
+        }
+    }
+
+    private static ModerationRequest read(ResultSet rs) throws Exception {
+        return new ModerationRequest(
+                rs.getString("id"),
+                rs.getString("player_uuid"),
+                rs.getString("player_name"),
+                rs.getString("command"),
+                rs.getString("url"),
+                rs.getString("hash"),
+                RequestStatus.valueOf(rs.getString("status")),
+                rs.getLong("created_at")
+        );
+    }
+
+    /**
+     * Records a new decision. The player hasn't been told about it yet, so it is marked
+     * undelivered, including when an earlier decision on the same request was delivered.
+     */
     public void updateStatus(String id, RequestStatus status) throws Exception {
-        String sql = "UPDATE requests SET status=? WHERE id=?";
+        String sql = "UPDATE requests SET status=?, delivered = FALSE WHERE id=?";
 
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
             ps.setString(1, status.name());

@@ -34,7 +34,8 @@ ImageFrameMDE (JavaPlugin)
  │                                in-memory caches: decision cache, pendingHashes, per-player pending counts
  ├─ DiscordService                JDA bot; sendModerationMessage() posts embed + buttons
  │   └─ ModerationButtonListener  button IDs are "approve:<requestId>" / "reject:<requestId>"
- └─ CommandInterceptor            PlayerCommandPreprocessEvent → parse URL → whitelist → check → cancel/allow
+ ├─ CommandInterceptor            PlayerCommandPreprocessEvent → parse URL → whitelist → check → cancel/allow
+ └─ DecisionDeliveryListener      PlayerJoinEvent → deliverDecisions() for decisions made while offline
 ```
 
 Request flow:
@@ -42,10 +43,11 @@ Request flow:
 1. `CommandInterceptor` extracts the URL (`getURL`), SHA-256 hashes the **URL string**, and checks the whitelist.
 2. `ModerationManager.check(hash)` returns APPROVED (let the command through), REJECTED or PENDING (cancel), or
    UNKNOWN (cancel, create a request, and post to Discord).
-3. When a moderator approves, the decision is saved and the player's original command is re-dispatched on the
-   main thread (only if the player is online).
-4. When a moderator rejects, the decision is saved. If the request had been approved before, the created
-   ImageFrame map is deleted.
+3. When a moderator approves or rejects, the decision is saved with `requests.delivered = false`. If the request
+   had been approved before and is now rejected, the created ImageFrame map is deleted.
+4. `ModerationManager.deliverDecisions(player)` runs on the main thread, right after the decision if the player
+   is online, otherwise 2 seconds after they join. It marks each undelivered decision as delivered, sends the
+   approved/rejected message, and re-dispatches the original command for approvals.
 
 ## Rules and pitfalls
 
@@ -56,7 +58,8 @@ Request flow:
   `build.gradle`. If you add a runtime dependency, shade and relocate it too. Spigot and ImageFrame are
   `compileOnly`.
 - **Database schema:** servers already have `database.db` files. Never edit the existing `CREATE TABLE` statements
-  in a way that breaks them. Add migrations (for example `ALTER TABLE` guarded by a schema version) instead.
+  in a way that breaks them. Add migrations to `DatabaseManager.migrate()`, guarded by `PRAGMA user_version`,
+  instead.
   Always use `PreparedStatement`.
 - **Messages:** player-facing text belongs in `MessageConfig.Message` (path + default) and in
   `src/main/resources/config.yml`. Keep the two in sync.

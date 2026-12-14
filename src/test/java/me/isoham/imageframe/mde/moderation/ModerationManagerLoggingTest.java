@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -119,6 +120,11 @@ class ModerationManagerLoggingTest {
         var request = new ModerationRequest("request-1", playerId.toString(), "TestPlayer",
                 "/" + command, "https://example.invalid/image", "image-hash", RequestStatus.PENDING, 0L);
         when(requests.findById("request-1")).thenReturn(Optional.of(request));
+        var approved = new ModerationRequest("request-1", playerId.toString(), "TestPlayer",
+                "/" + command, "https://example.invalid/image", "image-hash", RequestStatus.APPROVED, 0L);
+        when(requests.findUndelivered(playerId)).thenReturn(List.of(approved));
+        when(player.isOnline()).thenReturn(true);
+        when(player.getUniqueId()).thenReturn(playerId);
         var dispatchFailure = new CommandException("test dispatch failure");
 
         try (var bukkit = mockStatic(Bukkit.class)) {
