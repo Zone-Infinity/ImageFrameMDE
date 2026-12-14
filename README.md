@@ -21,25 +21,33 @@ Player runs /imageframe create art <url> 2 2
 ImageFrameMDE intercepts the command
         │
         ├── URL host not whitelisted ─────► blocked
-        ├── URL already rejected ─────────► blocked
-        ├── URL already approved ─────────► command runs normally
-        └── URL never seen before
+        │
+        ▼
+Image is downloaded (off the main thread) and its bytes are hashed
+        │
+        ├── Image already rejected ───────► blocked
+        ├── Image already approved ───────► command runs normally
+        └── Image never seen before
                 │
                 ▼
-        Request posted to Discord (with image preview + Approve / Reject buttons)
+        Request posted to Discord (with the downloaded image + Approve / Reject buttons)
                 │
-                ├── Approve ─► URL saved as approved, player's command is re-run
-                └── Reject ──► URL saved as rejected; if it was approved earlier,
+                ├── Approve ─► image saved as approved; the URL is checked again and,
+                │              if it still serves the same image, the player's command is re-run
+                └── Reject ──► image saved as rejected; if it was approved earlier,
                                the created map is deleted
 ```
 
-Decisions are stored per URL, so an image only needs to be moderated once for the whole server.
+Decisions are stored per image **content** (a SHA-256 hash of the downloaded file), not per URL. Replacing the
+file behind an approved URL doesn't get the new image past moderation, and an image only needs to be moderated
+once for the whole server.
 
 ## Features
 
 - Intercepts `/imageframe create`, `overlay` and `refresh` commands that include an image URL
 - Discord moderation messages with image preview and one-click **Approve / Reject**
 - Reversible decisions: rejecting a previously approved image deletes the map in-game
+- Moderation by image content, so swapping the file behind an approved URL doesn't bypass it
 - URL host whitelist (Discord CDN and Minecraft textures by default)
 - Per-player limit on pending requests
 - Customisable player messages with `&` colour codes
@@ -68,8 +76,8 @@ Decisions are stored per URL, so an image only needs to be moderated once for th
 
 1. Create an application at the [Discord Developer Portal](https://discord.com/developers/applications) and add a bot.
 2. Copy the bot token into `discord.token`.
-3. Invite the bot to your server with permission to **View Channel**, **Send Messages** and **Embed Links** in the
-   moderation channel.
+3. Invite the bot to your server with permission to **View Channel**, **Send Messages**, **Embed Links** and
+   **Attach Files** in the moderation channel.
 4. Enable Developer Mode in Discord, right-click the channel, **Copy Channel ID**, and paste it into `discord.channel-id`.
 
 ## Configuration
@@ -88,6 +96,15 @@ moderation:
     - "https://media.discordapp.net"
     - "https://textures.minecraft.net"
 
+  content-hash:
+    # Hosts (and their subdomains) moderated by URL instead of by image content.
+    # Only add hosts whose URLs can never serve a different file.
+    skip-hosts: []
+    # Images larger than this are refused. Keep it under Discord's 10 MB upload limit
+    # so moderators see the exact file that was hashed.
+    max-download-size-mb: 8
+    download-timeout-seconds: 10
+
 messages:
   request:
     submitted: "&eYour image request was sent for moderation."
@@ -100,6 +117,10 @@ messages:
     approved: "&aYour image request has been approved by a moderator."
     rejected: "&cYour image request was rejected by a moderator."
     not_whitelisted: "&cYour url type isn't whitelisted. Use a discord url."
+  image:
+    check_in_progress: "&6Your previous image is still being checked. Please wait."
+    download_failed: "&cYour image could not be downloaded for moderation. Check the URL and file size."
+    changed: "&6The image at this URL is not the one that was approved. Run the command again to resubmit it."
 ```
 
 ## Commands & permissions
@@ -112,14 +133,17 @@ messages:
 
 Everything lives in `plugins/ImageFrameMDE/database.db` (SQLite):
 
-- **`urls`**: the final moderation decision for each image URL (keyed by its SHA-256 hash).
+- **`urls`**: the final moderation decision for each image, keyed by the SHA-256 hash of the downloaded file
+  (or of the URL, for hosts in `content-hash.skip-hosts`). URLs rejected before content hashing was added stay
+  rejected; images approved by URL before then are moderated once more.
 - **`requests`**: moderation request history. Finished requests older than 30 days are cleaned up on startup.
 
 ## Known limitations
 
 These are tracked as issues, and help is welcome:
 
-- Some CDNs let the file behind a URL change, so a previously approved URL can later serve a different image.
+- ImageFrame downloads the image again itself after ImageFrameMDE has checked it, and has no API to accept
+  the checked bytes instead. Swapping the file in the moment between those two downloads isn't caught.
 - If a request is approved while the player is offline, their command isn't re-run and they aren't notified.
 
 See the [open issues](https://github.com/Zone-Infinity/ImageFrameMDE/issues) for the full list.

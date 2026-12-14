@@ -13,6 +13,17 @@ moderation:
     - "https://textures.minecraft.net"
     - "http://textures.minecraft.net"
 
+  # Images are downloaded and moderated by the SHA-256 hash of their content, because the
+  # file behind a URL can change after it was approved.
+  content-hash:
+    # Hosts (and their subdomains) moderated by URL instead of content. Only list hosts
+    # whose URLs can never serve different content. Example: "example.com"
+    skip-hosts: []
+    # Larger images are refused. Keep it below Discord's upload limit (10 MB) so moderators
+    # see the exact file that was hashed.
+    max-download-size-mb: 8
+    download-timeout-seconds: 10
+
 messages:
   request:
     submitted: "&eYour image request was sent for moderation."
@@ -25,3 +36,8 @@ messages:
   moderation:
     approved: "&aYour image request has been approved by a moderator."
     rejected: "&cYour image request was rejected by a moderator."
+
+  image:
+    check_in_progress: "&6Your previous image is still being checked. Please wait."
+    download_failed: "&cYour image could not be downloaded for moderation. Check the URL and file size."
+    changed: "&6The image at this URL is not the one that was approved. Run the command again to resubmit it."

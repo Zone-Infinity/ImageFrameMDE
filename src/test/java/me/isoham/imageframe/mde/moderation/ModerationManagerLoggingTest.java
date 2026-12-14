@@ -47,7 +47,8 @@ class ModerationManagerLoggingTest {
     private final URLRepository urls = mock(URLRepository.class);
     private final RequestRepository requests = mock(RequestRepository.class);
     private final Config config = mock(Config.class);
-    private final ModerationManager manager = new ModerationManager(plugin, urls, requests, config);
+    private final ImageContentHasher contentHasher = mock(ImageContentHasher.class);
+    private final ModerationManager manager = new ModerationManager(plugin, urls, requests, config, contentHasher);
     private final SQLException failure = new SQLException("test database failure");
 
     @BeforeEach
