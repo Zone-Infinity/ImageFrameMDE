@@ -5,13 +5,13 @@ discord:
 moderation:
   max-pending-requests-per-player: 3
 
-  image-url-whitelist:
-    - "https://cdn.discordapp.com"
-    - "http://cdn.discordapp.com"
-    - "https://media.discordapp.net"
-    - "http://media.discordapp.net"
-    - "https://textures.minecraft.net"
-    - "http://textures.minecraft.net"
+  # Image URLs must use http or https and their host must exactly match one of these.
+  # Subdomains are not included automatically, so list each host you want to allow.
+  # (Replaces the old image-url-whitelist prefix list, which is still read if this key is missing.)
+  image-host-whitelist:
+    - "cdn.discordapp.com"
+    - "media.discordapp.net"
+    - "textures.minecraft.net"
 
 messages:
   request:
