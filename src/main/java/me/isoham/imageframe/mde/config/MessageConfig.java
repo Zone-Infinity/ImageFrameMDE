@@ -64,17 +64,17 @@ public class MessageConfig {
 
         IMAGE_CHECK_IN_PROGRESS(
                 "messages.image.check_in_progress",
-                "&6Your previous image is still being checked. Please wait."
+                "<gold>Your previous image is still being checked. Please wait."
         ),
 
         IMAGE_DOWNLOAD_FAILED(
                 "messages.image.download_failed",
-                "&cYour image could not be downloaded for moderation. Check the URL and file size."
+                "<red>Your image could not be downloaded for moderation. Check the URL and file size."
         ),
 
         IMAGE_CHANGED(
                 "messages.image.changed",
-                "&6The image at this URL is not the one that was approved. Run the command again to resubmit it."
+                "<gold>The image at this URL is not the one that was approved. Run the command again to resubmit it."
         );
 
         public final String path;

@@ -118,9 +118,9 @@ messages:
     rejected: "&cYour image request was rejected by a moderator."
     not_whitelisted: "&cYour url type isn't whitelisted. Use a discord url."
   image:
-    check_in_progress: "&6Your previous image is still being checked. Please wait."
-    download_failed: "&cYour image could not be downloaded for moderation. Check the URL and file size."
-    changed: "&6The image at this URL is not the one that was approved. Run the command again to resubmit it."
+    check_in_progress: "<gold>Your previous image is still being checked. Please wait."
+    download_failed: "<red>Your image could not be downloaded for moderation. Check the URL and file size."
+    changed: "<gold>The image at this URL is not the one that was approved. Run the command again to resubmit it."
 ```
 
 ## Commands & permissions
