@@ -10,6 +10,7 @@ import me.isoham.imageframe.mde.storage.RequestRepository;
 import me.isoham.imageframe.mde.storage.RequestStatus;
 import me.isoham.imageframe.mde.storage.URLRepository;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -23,11 +24,13 @@ import java.io.IOException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -55,18 +58,22 @@ class ModerationManagerReplayTest {
     private final UUID playerId = UUID.randomUUID();
     private final Player player = mock(Player.class);
     private final BukkitScheduler scheduler = mock(BukkitScheduler.class);
+    private final AtomicReference<RequestStatus> status = new AtomicReference<>(RequestStatus.PENDING);
 
     @BeforeEach
     void setUp() throws Exception {
         when(plugin.getLogger()).thenReturn(mock(Logger.class));
         when(config.getMessages()).thenReturn(messages);
-        when(messages.get(any())).thenAnswer(invocation -> invocation.getArgument(0).toString());
+        when(messages.get(any())).thenAnswer(invocation -> Component.text(invocation.getArgument(0).toString()));
         when(player.isOnline()).thenReturn(true);
         when(contentHasher.requiresContentHash(URL)).thenReturn(true);
 
-        var request = new ModerationRequest("request-1", playerId.toString(), "TestPlayer",
-                "/" + COMMAND, URL, APPROVED_HASH, RequestStatus.PENDING, 0L);
-        when(requests.findById("request-1")).thenReturn(Optional.of(request));
+        when(requests.findById("request-1")).thenAnswer(invocation -> Optional.of(new ModerationRequest(
+                "request-1", playerId.toString(), "TestPlayer", "/" + COMMAND, URL, APPROVED_HASH, status.get(), 0L)));
+        doAnswer(invocation -> {
+            status.set(invocation.getArgument(1));
+            return null;
+        }).when(requests).updateStatus(eq("request-1"), any());
     }
 
     @Test
@@ -75,7 +82,7 @@ class ModerationManagerReplayTest {
 
         try (var bukkit = approve()) {
             bukkit.verify(() -> Bukkit.dispatchCommand(player, COMMAND));
-            verify(player, never()).sendMessage(MessageConfig.Message.IMAGE_CHANGED.toString());
+            verify(player, never()).sendMessage(changedMessage());
         }
     }
 
@@ -85,7 +92,7 @@ class ModerationManagerReplayTest {
 
         try (var bukkit = approve()) {
             bukkit.verify(() -> Bukkit.dispatchCommand(any(), any()), never());
-            verify(player).sendMessage(MessageConfig.Message.IMAGE_CHANGED.toString());
+            verify(player).sendMessage(changedMessage());
         }
     }
 
@@ -95,7 +102,36 @@ class ModerationManagerReplayTest {
 
         try (var bukkit = approve()) {
             bukkit.verify(() -> Bukkit.dispatchCommand(any(), any()), never());
-            verify(player).sendMessage(MessageConfig.Message.IMAGE_CHANGED.toString());
+            verify(player).sendMessage(changedMessage());
+        }
+    }
+
+    @Test
+    void doesNotRunTheCommandWhenRejectedWhileTheImageIsCheckedAgain() {
+        var download = new CompletableFuture<ImageContentHasher.DownloadedImage>();
+        serve(download);
+
+        try (var bukkit = mockBukkit()) {
+            assertTrue(manager.approve("request-1", "Moderator"));
+            assertTrue(manager.reject("request-1", "Moderator")); // clicked while the image is re-downloaded
+
+            download.complete(new ImageContentHasher.DownloadedImage(APPROVED_HASH, new byte[0]));
+            runScheduledTask();
+
+            bukkit.verify(() -> Bukkit.dispatchCommand(any(), any()), never());
+        }
+    }
+
+    @Test
+    void doesNotRunTheCommandWhenRejectedBeforeTheScheduledReplay() {
+        when(contentHasher.requiresContentHash(URL)).thenReturn(false); // URL-hash path
+
+        try (var bukkit = mockBukkit()) {
+            assertTrue(manager.approve("request-1", "Moderator"));
+            assertTrue(manager.reject("request-1", "Moderator"));
+            runScheduledTask();
+
+            bukkit.verify(() -> Bukkit.dispatchCommand(any(), any()), never());
         }
     }
 
@@ -103,17 +139,28 @@ class ModerationManagerReplayTest {
         when(contentHasher.download(URL)).thenReturn(download);
     }
 
-    private MockedStatic<Bukkit> approve() {
+    private static Component changedMessage() {
+        return Component.text(MessageConfig.Message.IMAGE_CHANGED.toString());
+    }
+
+    private MockedStatic<Bukkit> mockBukkit() {
         MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class);
         bukkit.when(() -> Bukkit.getPlayer(playerId)).thenReturn(player);
         bukkit.when(Bukkit::getScheduler).thenReturn(scheduler);
         bukkit.when(() -> Bukkit.dispatchCommand(player, COMMAND)).thenReturn(true);
+        return bukkit;
+    }
 
-        assertTrue(manager.approve("request-1", "Moderator"));
-
+    private void runScheduledTask() {
         var task = ArgumentCaptor.forClass(Runnable.class);
         verify(scheduler).runTask(eq(plugin), task.capture());
         task.getValue().run();
+    }
+
+    private MockedStatic<Bukkit> approve() {
+        MockedStatic<Bukkit> bukkit = mockBukkit();
+        assertTrue(manager.approve("request-1", "Moderator"));
+        runScheduledTask();
         return bukkit;
     }
 }

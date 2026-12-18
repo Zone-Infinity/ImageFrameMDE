@@ -176,7 +176,19 @@ public class ModerationManager {
         );
     }
 
+    /**
+     * Runs the approved command, unless the decision changed in the meantime. The replay can happen
+     * seconds after approval (the image is downloaded again first), and a moderator may have clicked
+     * Reject during that time. reject() can't delete a map that doesn't exist yet, so the command must
+     * not create one. Runs on the main thread.
+     */
     private void dispatchApprovedCommand(Player player, ModerationRequest req) {
+        if (!isStillApproved(req)) {
+            plugin.getLogger().info("Not running the command of request " + req.id()
+                    + ": it is no longer approved");
+            return;
+        }
+
         try {
             if (!Bukkit.dispatchCommand(player, req.command().substring(1))) {
                 plugin.getLogger().warning("No target found while dispatching command: " + player.getName());
@@ -185,6 +197,19 @@ public class ModerationManager {
             plugin.getLogger().log(Level.SEVERE,
                     "Failed to dispatch approved image command for request " + req.id()
                             + " and player " + req.playerName(), e);
+        }
+    }
+
+    private boolean isStillApproved(ModerationRequest req) {
+        try {
+            Optional<ModerationRequest> current = requestRepository.findById(req.id());
+            return current.isPresent()
+                    && current.get().status() == RequestStatus.APPROVED
+                    && check(req.hash()) == URLStatus.APPROVED;
+        } catch (Exception e) {
+            plugin.getLogger().log(Level.SEVERE,
+                    "Failed to re-check the decision of moderation request " + req.id(), e);
+            return false;
         }
     }
 
