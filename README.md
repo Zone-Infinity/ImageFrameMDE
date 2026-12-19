@@ -71,6 +71,9 @@ Decisions are stored per URL, so an image only needs to be moderated once for th
 3. Invite the bot to your server with permission to **View Channel**, **Send Messages** and **Embed Links** in the
    moderation channel.
 4. Enable Developer Mode in Discord, right-click the channel, **Copy Channel ID**, and paste it into `discord.channel-id`.
+5. Optionally set `discord.moderator-role-ids` (and/or `discord.moderator-user-ids`) to restrict who can use the Approve and Reject buttons. If both lists are empty, anyone who can see the channel can moderate.
+
+When the bot token, database, channel or bot permissions are invalid, the plugin stays enabled but blocks all ImageFrame `create`, `overlay` and `refresh` commands with a "moderation is unavailable" message.
 
 ## Configuration
 
@@ -78,6 +81,10 @@ Decisions are stored per URL, so an image only needs to be moderated once for th
 discord:
   token: TOKEN
   channel-id: 1234567890123456789
+  # Role IDs allowed to approve/reject. Empty = anyone who can see the channel
+  moderator-role-ids: []
+  # Optional user IDs allowed to approve/reject
+  moderator-user-ids: []
 
 moderation:
   max-pending-requests-per-player: 3
@@ -91,6 +98,7 @@ moderation:
 messages:
   request:
     submitted: "&eYour image request was sent for moderation."
+    send_failed: "&cYour image request could not be sent for moderation. Moderation may be unavailable."
     already_pending: "&6This image is already awaiting moderation. Please wait."
     limit_reached: "&cYou have too many pending moderation requests."
     invalid_usage: "&cInvalid Usage"
@@ -99,6 +107,7 @@ messages:
   moderation:
     approved: "&aYour image request has been approved by a moderator."
     rejected: "&cYour image request was rejected by a moderator."
+    unavailable: "&cImage moderation is currently unavailable. Please try again later."
     not_whitelisted: "&cYour url type isn't whitelisted. Use a discord url."
 ```
 

@@ -29,9 +29,10 @@ import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doThrow;
@@ -66,18 +67,19 @@ class ModerationManagerLoggingTest {
     }
 
     @Test
-    void logsInsertFailureWithRequestIdAndPlayerName() throws Exception {
+    void logsAndPropagatesInsertFailureWithRequestIdAndPlayerName() throws Exception {
         Player player = mock(Player.class);
         when(player.getUniqueId()).thenReturn(UUID.randomUUID());
         when(player.getName()).thenReturn("TestPlayer");
         when(config.getMaxPendingRequestsPerPlayer()).thenReturn(3);
         doThrow(failure).when(requests).insert(any());
 
-        String id = manager.createRequest(player, "/imageframe create example",
-                "https://example.invalid/image", "image-hash");
+        IllegalStateException thrown = assertThrows(IllegalStateException.class, () ->
+                manager.createRequest(player, "/imageframe create example",
+                        "https://example.invalid/image", "image-hash"));
 
-        assertNotNull(id);
-        verifySevere("Failed to save moderation request " + id + " for player TestPlayer", failure);
+        assertTrue(thrown.getMessage().startsWith("Failed to save moderation request "));
+        verify(logger).log(eq(Level.SEVERE), contains("for player TestPlayer"), same(failure));
     }
 
     @Test
@@ -99,12 +101,10 @@ class ModerationManagerLoggingTest {
     }
 
     @Test
-    void logsStartupCacheFailure() throws Exception {
+    void propagatesStartupCacheFailureSoStartupCanFailClosed() throws Exception {
         doThrow(failure).when(requests).loadPendingCache(any(), any());
 
-        manager.loadStartupCaches();
-
-        verifySevere("Failed to load pending moderation caches at startup", failure);
+        assertThrows(SQLException.class, manager::loadStartupCaches);
     }
 
     @Test

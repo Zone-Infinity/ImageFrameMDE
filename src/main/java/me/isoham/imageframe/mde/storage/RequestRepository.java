@@ -71,6 +71,15 @@ public class RequestRepository {
         }
     }
 
+    public boolean deletePendingById(String id) throws Exception {
+        String sql = "DELETE FROM requests WHERE id=? AND status='PENDING'";
+
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, id);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
     public void deleteOldRequests(long cutoffTimestamp) throws Exception {
         String sql = """
                 DELETE FROM requests
