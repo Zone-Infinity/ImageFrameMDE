@@ -6,6 +6,7 @@ package me.isoham.imageframe.mde.listeners;
 import me.isoham.imageframe.mde.config.Config;
 import me.isoham.imageframe.mde.config.MessageConfig;
 import me.isoham.imageframe.mde.discord.DiscordService;
+import me.isoham.imageframe.mde.moderation.ImageHostWhitelist;
 import me.isoham.imageframe.mde.moderation.ModerationManager;
 import me.isoham.imageframe.mde.storage.URLStatus;
 
@@ -186,11 +187,6 @@ public class CommandInterceptor implements Listener {
     }
 
     public boolean isWhitelisted(String url) {
-        for (String prefix : config.getImageURLWhitelist()) {
-            if (url.startsWith(prefix)) {
-                return true;
-            }
-        }
-        return false;
+        return ImageHostWhitelist.isAllowed(url, config.getImageHostWhitelist());
     }
 }

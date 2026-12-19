@@ -61,7 +61,8 @@ Request flow:
 - **Messages:** player-facing text belongs in `MessageConfig.Message` (path + default) and in
   `src/main/resources/config.yml`. Keep the two in sync.
 - **Config keys:** the code reads `discord.token`, `discord.channel-id`,
-  `moderation.max-pending-requests-per-player` and `moderation.image-url-whitelist`. If you rename or add one,
+  `moderation.max-pending-requests-per-player` and `moderation.image-host-whitelist` (falling back to the
+  deprecated `moderation.image-url-whitelist` prefix list). If you rename or add one,
   update `config.yml` and the README too.
 - **Logging:** use `plugin.getLogger()`. Don't add new `printStackTrace()` calls (old ones are being removed).
 - **Security-sensitive code:** `CommandInterceptor` and `ModerationManager` are the moderation boundary. Any
