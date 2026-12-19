@@ -126,7 +126,7 @@ See the [open issues](https://github.com/Zone-Infinity/ImageFrameMDE/issues) for
 
 ## Contributing
 
-Contributions are very welcome! Start with [CONTRIBUTING.md](CONTRIBUTING.md), and look for issues labelled
+Contributions are very welcome! Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [SETUP.md](SETUP.md), and look for issues labelled
 [`good first issue`](https://github.com/Zone-Infinity/ImageFrameMDE/labels/good%20first%20issue).
 See [SECURITY.md](SECURITY.md) for reporting security problems.
 

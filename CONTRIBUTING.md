@@ -16,43 +16,8 @@ That saves you from writing code that ends up not being merged.
 
 ## Development setup
 
-### Prerequisites
-
-- **JDK 21** for running Gradle. The project uses Gradle 8.8, which can't run on newer JDKs such as 25 (you'll
-  get `Unsupported class file major version`). If several JDKs are installed, point `JAVA_HOME` at 21, for
-  example `export JAVA_HOME=$(/usr/libexec/java_home -v 21)` on macOS, or pick JDK 21 as the Gradle JVM in your IDE.
-- Git
-- An IDE with Gradle support (IntelliJ IDEA is recommended)
-- For testing in-game: a Minecraft **1.21.11** client, the ImageFrame plugin jar, and a Discord bot on a test server
-
-### Build
-
-```bash
-git clone https://github.com/<your-username>/ImageFrameMDE.git
-cd ImageFrameMDE
-./gradlew build
-```
-
-The plugin jar is written to `build/libs/ImageFrameMDE-<version>.jar`. Dependencies (JDA, SQLite) are shaded and
-relocated into it by the Shadow plugin.
-
-### Run a local test server
-
-The project uses [run-paper](https://github.com/jpenilla/run-task), which downloads and starts a Paper server for you:
-
-```bash
-./gradlew runServer
-```
-
-The first run creates a `run/` directory (it's git-ignored). Then:
-
-1. Accept the EULA in `run/eula.txt` and restart.
-2. Download [ImageFrame](https://www.spigotmc.org/resources/imageframe-load-images-on-maps-item-frames-support-gifs-map-markers-survival-friendly.106031/)
-   and put it in `run/plugins/`.
-3. Fill in `run/plugins/ImageFrameMDE/config.yml` with a **test** bot token and channel ID.
-4. Run `./gradlew runServer` again and connect to `localhost`.
-
-> ⚠️ Never commit a real bot token. If you leak one, reset it immediately in the Discord Developer Portal.
+[SETUP.md](SETUP.md) walks you through everything: JDK 21, building, creating a test Discord bot, running a local
+server with `./gradlew runServer`, and the in-game testing checklist.
 
 ## Project layout
 
@@ -100,11 +65,36 @@ If it helps, add a body explaining *why*. Reference issues with `Fixes #12` so t
 
 ## Pull request process
 
-1. Fork the repo and create a branch from `main` (for example `fix/whitelist-host-check`).
-2. Make your change and run `./gradlew build` to make sure it compiles.
-3. **Test it in-game** with `./gradlew runServer` if it touches behaviour, and describe what you tested in the PR.
+1. Fork the repo and create a **new branch** from `main` (for example `fix/whitelist-host-check`). Don't open PRs
+   from your fork's `main` branch.
+2. Make your change and run `./gradlew build` to make sure it compiles and the tests pass.
+3. **Test it on a real server.** See below.
 4. Update `README.md` and `config.yml` if you added or changed configuration, commands or permissions.
-5. Open the PR and fill in the template.
+5. Make sure your branch is up to date with `main`. Merging requires a passing build on an up-to-date branch.
+6. Open the PR and fill in the template.
+
+Keep each PR to one fix or feature. If an issue has several parts, open a separate PR for each. Only commit
+source files: no IDE settings (`.vscode/`, `.idea/`), build output (`bin/`, `build/`) or server files (`run/`).
+
+### Testing is required
+
+Every PR that changes behaviour must be tested **by you, by hand**, before it's reviewed:
+
+- a real Paper server (`./gradlew runServer`),
+- a real Minecraft client, where you check that the image actually shows up on the map,
+- a real Discord bot on your own test server, where you click Approve and Reject yourself.
+
+Unit tests are welcome, but they don't replace this, and neither do headless clients or mocked Discord calls.
+[SETUP.md](SETUP.md#5-test-your-change-in-game) explains how, and has a checklist to run through. PRs that haven't
+been tested this way will be sent back before review.
+
+### Writing the description and replies
+
+Keep your PR description and comments **short and in your own words**: what changed, why, and how you tested it.
+A few lines is usually enough. Long generated write-ups are harder to review, not easier.
+
+Using AI tools to help write code is fine, but you're responsible for the result: you need to understand every
+line you submit and be able to explain it when asked.
 
 Every PR is built automatically by the **Build** workflow. If the build fails, the check goes red. If it passes,
 the plugin jar is attached to the workflow run as an artifact (open the **Checks** tab, then **Build**, then

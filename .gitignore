@@ -7,6 +7,13 @@
 
 # IntelliJ
 out/
+
+# VS Code and Eclipse (the VS Code Java extension creates these)
+.vscode/
+bin/
+.classpath
+.project
+.settings/
 # mpeltonen/sbt-idea plugin
 .idea_modules/
 
