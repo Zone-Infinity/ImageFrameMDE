@@ -7,6 +7,7 @@ import me.isoham.imageframe.mde.config.Config;
 import me.isoham.imageframe.mde.discord.DiscordService;
 import me.isoham.imageframe.mde.listeners.CommandInterceptor;
 import me.isoham.imageframe.mde.listeners.ReloadCommand;
+import me.isoham.imageframe.mde.moderation.ImageContentHasher;
 import me.isoham.imageframe.mde.moderation.ModerationManager;
 import me.isoham.imageframe.mde.storage.DatabaseManager;
 import me.isoham.imageframe.mde.storage.RequestRepository;
@@ -18,6 +19,7 @@ import java.time.Duration;
 public final class ImageFrameMDE extends JavaPlugin {
     private DiscordService discordService;
     private DatabaseManager databaseManager;
+    private ImageContentHasher contentHasher;
 
     @Override
     public void onEnable() {
@@ -36,7 +38,9 @@ public final class ImageFrameMDE extends JavaPlugin {
             getLogger().info("Database initialized");
 
             // Moderation Manager
-            ModerationManager moderationManager = new ModerationManager(this, urlRepository, requestRepository, config);
+            contentHasher = new ImageContentHasher(config);
+            ModerationManager moderationManager = new ModerationManager(this, urlRepository, requestRepository,
+                    config, contentHasher);
             moderationManager.loadStartupCaches();
 
             long cutoff = System.currentTimeMillis() - Duration.ofDays(30).toMillis(); // delete pending requests 30 days old
@@ -48,7 +52,7 @@ public final class ImageFrameMDE extends JavaPlugin {
 
             // Register event listeners for new/updated images
             // getServer().getPluginManager().registerEvents(new ImageMapListener(), this);
-            getServer().getPluginManager().registerEvents(new CommandInterceptor(moderationManager, discordService, config), this);
+            getServer().getPluginManager().registerEvents(new CommandInterceptor(this, moderationManager, discordService, contentHasher, config), this);
 
             getCommand("mdereload").setExecutor(new ReloadCommand(config));
         } catch (Exception e) {
@@ -65,6 +69,10 @@ public final class ImageFrameMDE extends JavaPlugin {
     public void onDisable() {
         if (discordService != null) {
             discordService.shutdown();
+        }
+
+        if (contentHasher != null) {
+            contentHasher.shutdown();
         }
 
         try {

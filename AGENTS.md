@@ -39,11 +39,16 @@ ImageFrameMDE (JavaPlugin)
 
 Request flow:
 
-1. `CommandInterceptor` extracts the URL (`getURL`), SHA-256 hashes the **URL string**, and checks the whitelist.
+1. `CommandInterceptor` extracts the URL (`getURL`) and checks the whitelist. Unless the host is in
+   `moderation.content-hash.skip-hosts`, it cancels the command and `ImageContentHasher` downloads the image off
+   the main thread and SHA-256 hashes the **bytes**. The rest runs back on the main thread, and an approved
+   command is re-run with `Bukkit.dispatchCommand` (which doesn't fire the preprocess event again). For skipped
+   hosts, the **URL string** is hashed and the event is handled synchronously.
 2. `ModerationManager.check(hash)` returns APPROVED (let the command through), REJECTED or PENDING (cancel), or
    UNKNOWN (cancel, create a request, and post to Discord).
 3. When a moderator approves, the decision is saved and the player's original command is re-dispatched on the
-   main thread (only if the player is online).
+   main thread (only if the player is online). For content-hashed URLs, the image is downloaded again first,
+   and the command only runs if the hash still matches.
 4. When a moderator rejects, the decision is saved. If the request had been approved before, the created
    ImageFrame map is deleted.
 
@@ -61,7 +66,8 @@ Request flow:
 - **Messages:** player-facing text belongs in `MessageConfig.Message` (path + default) and in
   `src/main/resources/config.yml`. Keep the two in sync.
 - **Config keys:** the code reads `discord.token`, `discord.channel-id`,
-  `moderation.max-pending-requests-per-player` and `moderation.image-url-whitelist`. If you rename or add one,
+  `moderation.max-pending-requests-per-player`, `moderation.image-url-whitelist` and
+  `moderation.content-hash.{skip-hosts,max-download-size-mb,download-timeout-seconds}`. If you rename or add one,
   update `config.yml` and the README too.
 - **Logging:** use `plugin.getLogger()`. Don't add new `printStackTrace()` calls (old ones are being removed).
 - **Security-sensitive code:** `CommandInterceptor` and `ModerationManager` are the moderation boundary. Any
