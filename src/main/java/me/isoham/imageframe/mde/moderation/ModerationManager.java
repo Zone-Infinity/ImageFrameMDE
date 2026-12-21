@@ -144,8 +144,10 @@ public class ModerationManager {
                 );
             }
 
-            pendingRequests.computeIfPresent(uuid, (k, v) -> Math.max(0, v - 1));
-            pendingHashes.remove(req.hash());
+            if(req.status()==RequestStatus.PENDING){
+                pendingRequests.computeIfPresent(uuid, (k, v) -> Math.max(0, v-1));
+                pendingHashes.remove(req.hash());
+            }
 
             return true;
         } catch (Exception e) {
@@ -206,8 +208,10 @@ public class ModerationManager {
                 player.sendMessage(config.getMessages().get(MessageConfig.Message.MODERATION_REJECTED));
             }
 
-            pendingRequests.computeIfPresent(uuid, (k, v) -> Math.max(0, v - 1));
-            pendingHashes.remove(req.hash());
+            if(req.status()==RequestStatus.PENDING){
+                pendingRequests.computeIfPresent(uuid,(k,v) -> Math.max(0, v-1));
+                pendingHashes.remove(req.hash());
+            }
 
             return true;
         } catch (Exception e) {
