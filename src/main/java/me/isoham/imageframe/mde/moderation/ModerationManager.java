@@ -34,16 +34,19 @@ public class ModerationManager {
     private final URLRepository urlRepository;
     private final RequestRepository requestRepository;
     private final Config config;
+    private final ImageContentHasher contentHasher;
 
     private final Map<String, URLStatus> cache = new ConcurrentHashMap<>();
     private final Set<String> pendingHashes = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Integer> pendingRequests = new ConcurrentHashMap<>();
 
-    public ModerationManager(JavaPlugin plugin, URLRepository urlRepository, RequestRepository requestRepository, Config config) {
+    public ModerationManager(JavaPlugin plugin, URLRepository urlRepository, RequestRepository requestRepository,
+                             Config config, ImageContentHasher contentHasher) {
         this.plugin = plugin;
         this.urlRepository = urlRepository;
         this.requestRepository = requestRepository;
         this.config = config;
+        this.contentHasher = contentHasher;
     }
 
     public URLStatus check(String hash) {
@@ -129,19 +132,7 @@ public class ModerationManager {
             // TODO: Store this and send it to player when they join!
             if (player != null) {
                 player.sendMessage(config.getMessages().get(MessageConfig.Message.MODERATION_APPROVED));
-                Bukkit.getScheduler().runTask(plugin, () ->
-                        {
-                            try {
-                                if(!Bukkit.dispatchCommand(player, req.command().substring(1))) {
-                                    plugin.getLogger().warning("No target found while dispatching command: " + player.getName());
-                                }
-                            } catch (CommandException e) {
-                                plugin.getLogger().log(Level.SEVERE,
-                                        "Failed to dispatch approved image command for request " + requestId
-                                                + " and player " + req.playerName(), e);
-                            }
-                        }
-                );
+                replayApprovedCommand(player, req);
             }
 
             pendingRequests.computeIfPresent(uuid, (k, v) -> Math.max(0, v - 1));
@@ -150,6 +141,74 @@ public class ModerationManager {
             return true;
         } catch (Exception e) {
             plugin.getLogger().log(Level.SEVERE, "Failed to approve moderation request " + requestId, e);
+            return false;
+        }
+    }
+
+    /**
+     * Re-runs the player's original command after approval. Approval can come long after the
+     * request was made, so for content-hashed URLs the image is downloaded again and the command
+     * only runs if it is still the exact image that was approved.
+     */
+    private void replayApprovedCommand(Player player, ModerationRequest req) {
+        if (!contentHasher.requiresContentHash(req.url())) {
+            Bukkit.getScheduler().runTask(plugin, () -> dispatchApprovedCommand(player, req));
+            return;
+        }
+
+        contentHasher.download(req.url()).whenComplete((image, error) ->
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (!player.isOnline()) {
+                        return;
+                    }
+
+                    if (error != null || !req.hash().equals(image.hash())) {
+                        if (error != null) {
+                            plugin.getLogger().warning("Could not re-check image for approved request " + req.id()
+                                    + ": " + ImageContentHasher.unwrap(error).getMessage());
+                        }
+                        player.sendMessage(config.getMessages().get(MessageConfig.Message.IMAGE_CHANGED));
+                        return;
+                    }
+
+                    dispatchApprovedCommand(player, req);
+                })
+        );
+    }
+
+    /**
+     * Runs the approved command, unless the decision changed in the meantime. The replay can happen
+     * seconds after approval (the image is downloaded again first), and a moderator may have clicked
+     * Reject during that time. reject() can't delete a map that doesn't exist yet, so the command must
+     * not create one. Runs on the main thread.
+     */
+    private void dispatchApprovedCommand(Player player, ModerationRequest req) {
+        if (!isStillApproved(req)) {
+            plugin.getLogger().info("Not running the command of request " + req.id()
+                    + ": it is no longer approved");
+            return;
+        }
+
+        try {
+            if (!Bukkit.dispatchCommand(player, req.command().substring(1))) {
+                plugin.getLogger().warning("No target found while dispatching command: " + player.getName());
+            }
+        } catch (CommandException e) {
+            plugin.getLogger().log(Level.SEVERE,
+                    "Failed to dispatch approved image command for request " + req.id()
+                            + " and player " + req.playerName(), e);
+        }
+    }
+
+    private boolean isStillApproved(ModerationRequest req) {
+        try {
+            Optional<ModerationRequest> current = requestRepository.findById(req.id());
+            return current.isPresent()
+                    && current.get().status() == RequestStatus.APPROVED
+                    && check(req.hash()) == URLStatus.APPROVED;
+        } catch (Exception e) {
+            plugin.getLogger().log(Level.SEVERE,
+                    "Failed to re-check the decision of moderation request " + req.id(), e);
             return false;
         }
     }

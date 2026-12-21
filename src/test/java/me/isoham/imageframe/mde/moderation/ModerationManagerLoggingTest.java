@@ -47,7 +47,8 @@ class ModerationManagerLoggingTest {
     private final URLRepository urls = mock(URLRepository.class);
     private final RequestRepository requests = mock(RequestRepository.class);
     private final Config config = mock(Config.class);
-    private final ModerationManager manager = new ModerationManager(plugin, urls, requests, config);
+    private final ImageContentHasher contentHasher = mock(ImageContentHasher.class);
+    private final ModerationManager manager = new ModerationManager(plugin, urls, requests, config, contentHasher);
     private final SQLException failure = new SQLException("test database failure");
 
     @BeforeEach
@@ -119,7 +120,9 @@ class ModerationManagerLoggingTest {
         String command = "imageframe create example https://example.invalid/image";
         var request = new ModerationRequest("request-1", playerId.toString(), "TestPlayer",
                 "/" + command, "https://example.invalid/image", "image-hash", RequestStatus.PENDING, 0L);
-        when(requests.findById("request-1")).thenReturn(Optional.of(request));
+        var approved = new ModerationRequest("request-1", playerId.toString(), "TestPlayer",
+                "/" + command, "https://example.invalid/image", "image-hash", RequestStatus.APPROVED, 0L);
+        when(requests.findById("request-1")).thenReturn(Optional.of(request), Optional.of(approved));
         var dispatchFailure = new CommandException("test dispatch failure");
 
         try (var bukkit = mockStatic(Bukkit.class)) {

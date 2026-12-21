@@ -6,19 +6,25 @@ package me.isoham.imageframe.mde.listeners;
 import me.isoham.imageframe.mde.config.Config;
 import me.isoham.imageframe.mde.config.MessageConfig;
 import me.isoham.imageframe.mde.discord.DiscordService;
+import me.isoham.imageframe.mde.moderation.ImageContentHasher;
 import me.isoham.imageframe.mde.moderation.ModerationManager;
 import me.isoham.imageframe.mde.storage.URLStatus;
 
+import org.bukkit.Bukkit;
+import org.bukkit.command.CommandException;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 
 
 /**
@@ -34,13 +40,21 @@ import java.util.List;
  */
 
 public class CommandInterceptor implements Listener {
+    private final JavaPlugin plugin;
     private final ModerationManager moderationManager;
     private final DiscordService discordService;
+    private final ImageContentHasher contentHasher;
     private final Config config;
 
-    public CommandInterceptor(ModerationManager moderationManager, DiscordService discordService, Config config) {
+    // Players whose image is currently being downloaded, to stop one player starting many downloads.
+    private final Set<UUID> checksInProgress = ConcurrentHashMap.newKeySet();
+
+    public CommandInterceptor(JavaPlugin plugin, ModerationManager moderationManager, DiscordService discordService,
+                              ImageContentHasher contentHasher, Config config) {
+        this.plugin = plugin;
         this.moderationManager = moderationManager;
         this.discordService = discordService;
+        this.contentHasher = contentHasher;
         this.config = config;
     }
 
@@ -70,59 +84,85 @@ public class CommandInterceptor implements Listener {
             return;
         }
 
-        // TODO: Conditional image hashing for mutable CDN hosts.
-        //
-        // Some image hosts allow the image content to change while keeping the same URL.
-        // Example exploit:
-        //
-        // 1. Player uploads an image and gets it approved.
-        // 2. Player later replaces the image at the same URL.
-        // 3. Running `/imageframe refresh` loads the new content without moderation.
-        //
-        // Known hosts that may allow this:
-        //
-        // - imgur CDN (i.imgur.com)
-        // - Google Cloud Storage (storage.googleapis.com)
-        // - Discord CDN (cdn.discordapp.com, media.discordapp.net)
-        // - Mojang textures CDN (textures.minecraft.net)
-        //
-        // Planned solution:
-        //
-        // For URLs matching these hosts:
-        //
-        //   1. Download the image
-        //   2. Compute SHA-256 hash of the image bytes
-        //   3. Store and moderate based on the hash instead of the URL
-        //
-        // This prevents moderation bypass when image content changes.
-        //
-        String hash = hash(url);
-
         if (!isWhitelisted(url)) {
             event.setCancelled(true);
             player.sendMessage(config.getMessages().get(MessageConfig.Message.URL_NOT_WHITELISTED));
             return;
         }
 
+        String urlHash = ImageContentHasher.sha256(url.getBytes(StandardCharsets.UTF_8));
+
+        if (!contentHasher.requiresContentHash(url)) {
+            // Host is trusted to never change the content behind a URL: moderate by URL.
+            if (!moderate(player, message, url, urlHash, null)) {
+                event.setCancelled(true);
+            }
+            return;
+        }
+
+        // The file behind a URL can change after approval, so the decision is made on the
+        // downloaded bytes. The command is held back and re-run once the image is checked.
+        event.setCancelled(true);
+
+        // Decisions made before content hashing were stored by URL. Keep honouring rejections.
+        if (moderationManager.check(urlHash) == URLStatus.REJECTED) {
+            player.sendMessage(config.getMessages().get(MessageConfig.Message.URL_REJECTED));
+            return;
+        }
+
+        UUID uuid = player.getUniqueId();
+        if (!checksInProgress.add(uuid)) {
+            player.sendMessage(config.getMessages().get(MessageConfig.Message.IMAGE_CHECK_IN_PROGRESS));
+            return;
+        }
+
+        contentHasher.download(url).whenComplete((image, error) ->
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    checksInProgress.remove(uuid);
+
+                    if (!player.isOnline()) {
+                        return;
+                    }
+
+                    if (error != null) {
+                        plugin.getLogger().warning("Could not download image " + url + " for " + player.getName()
+                                + ": " + ImageContentHasher.unwrap(error).getMessage());
+                        player.sendMessage(config.getMessages().get(MessageConfig.Message.IMAGE_DOWNLOAD_FAILED));
+                        return;
+                    }
+
+                    if (moderate(player, message, url, image.hash(), image.bytes())) {
+                        // dispatchCommand doesn't fire PlayerCommandPreprocessEvent, so this isn't intercepted again.
+                        try {
+                            Bukkit.dispatchCommand(player, message.substring(1));
+                        } catch (CommandException e) {
+                            plugin.getLogger().log(Level.SEVERE,
+                                    "Failed to dispatch approved image command for player " + player.getName(), e);
+                        }
+                    }
+                })
+        );
+    }
+
+    /**
+     * Applies the moderation decision for {@code hash}. Returns true if the command may run.
+     * Otherwise the player is told why, and a new moderation request is created if needed.
+     *
+     * @param image the downloaded image to show moderators, or null to let Discord preview the URL
+     */
+    private boolean moderate(Player player, String message, String url, String hash, byte @Nullable [] image) {
         URLStatus status = moderationManager.check(hash);
 
         switch (status) {
             case APPROVED -> {
+                return true;
             }
 
-            case REJECTED -> {
-                event.setCancelled(true);
-                player.sendMessage(config.getMessages().get(MessageConfig.Message.URL_REJECTED));
-            }
+            case REJECTED -> player.sendMessage(config.getMessages().get(MessageConfig.Message.URL_REJECTED));
 
-            case PENDING -> {
-                event.setCancelled(true);
-                player.sendMessage(config.getMessages().get(MessageConfig.Message.REQUEST_ALREADY_PENDING));
-            }
+            case PENDING -> player.sendMessage(config.getMessages().get(MessageConfig.Message.REQUEST_ALREADY_PENDING));
 
             case UNKNOWN -> {
-                event.setCancelled(true);
-
                 String requestId = moderationManager.createRequest(
                         player,
                         message,
@@ -132,19 +172,22 @@ public class CommandInterceptor implements Listener {
 
                 if (requestId == null) {
                     player.sendMessage(config.getMessages().get(MessageConfig.Message.REQUEST_LIMIT_REACHED));
-                    return;
+                    return false;
                 }
 
                 discordService.sendModerationMessage(
                         requestId,
                         player.getName(),
                         message,
-                        url
+                        url,
+                        image
                 );
 
                 player.sendMessage(config.getMessages().get(MessageConfig.Message.REQUEST_SUBMITTED));
             }
         }
+
+        return false;
     }
 
     // Gets the url and also validates command partially
@@ -173,16 +216,6 @@ public class CommandInterceptor implements Listener {
             case "overlay", "refresh" -> args[3];
             default -> null;
         };
-    }
-
-    private String hash(String input) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
     }
 
     public boolean isWhitelisted(String url) {
