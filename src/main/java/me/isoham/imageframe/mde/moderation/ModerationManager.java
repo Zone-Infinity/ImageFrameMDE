@@ -88,16 +88,46 @@ public class ModerationManager {
                 System.currentTimeMillis()
         );
 
-        pendingRequests.merge(uuid, 1, Integer::sum);
-        pendingHashes.add(hash);
         try {
             requestRepository.insert(request);
         } catch (Exception e) {
             plugin.getLogger().log(Level.SEVERE,
                     "Failed to save moderation request " + id + " for player " + request.playerName(), e);
+            throw new IllegalStateException("Failed to save moderation request " + id, e);
         }
 
+        pendingRequests.merge(uuid, 1, Integer::sum);
+        pendingHashes.add(hash);
         return id;
+    }
+
+    public boolean cancelRequest(String requestId) {
+        boolean deleted = false;
+        try {
+            Optional<ModerationRequest> optional = requestRepository.findById(requestId);
+            if (optional.isEmpty()) {
+                return false;
+            }
+
+            ModerationRequest req = optional.get();
+            if (req.status() != RequestStatus.PENDING) {
+                return false;
+            }
+
+            deleted = requestRepository.deletePendingById(requestId);
+            if (!deleted) {
+                return false;
+            }
+
+            pendingHashes.remove(req.hash());
+            UUID uuid = UUID.fromString(req.playerUUID());
+            pendingRequests.computeIfPresent(uuid, (k, v) -> v <= 1 ? null : v - 1);
+
+            return deleted;
+        } catch (Exception e) {
+            plugin.getLogger().log(Level.SEVERE, "Failed to cancel moderation request " + requestId, e);
+            return false;
+        }
     }
 
     public boolean approve(String requestId, String moderator) {
@@ -216,18 +246,13 @@ public class ModerationManager {
         }
     }
 
-    public void loadStartupCaches() {
-        try {
-            requestRepository.loadPendingCache(pendingRequests, pendingHashes);
+    public void loadStartupCaches() throws Exception {
+        requestRepository.loadPendingCache(pendingRequests, pendingHashes);
 
-            plugin.getLogger().info("Moderation caches loaded! Pending players: "
-                    + pendingRequests.size()
-                    + ", pending URLs: "
-                    + pendingHashes.size());
-
-        } catch (Exception e) {
-            plugin.getLogger().log(Level.SEVERE, "Failed to load pending moderation caches at startup", e);
-        }
+        plugin.getLogger().info("Moderation caches loaded! Pending players: "
+                + pendingRequests.size()
+                + ", pending URLs: "
+                + pendingHashes.size());
     }
 
     public boolean isRateLimited(Player player) {

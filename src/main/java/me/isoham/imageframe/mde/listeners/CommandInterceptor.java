@@ -9,6 +9,7 @@ import me.isoham.imageframe.mde.discord.DiscordService;
 import me.isoham.imageframe.mde.moderation.ModerationManager;
 import me.isoham.imageframe.mde.storage.URLStatus;
 
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -37,11 +38,22 @@ public class CommandInterceptor implements Listener {
     private final ModerationManager moderationManager;
     private final DiscordService discordService;
     private final Config config;
+    private final boolean moderationUnavailable;
 
     public CommandInterceptor(ModerationManager moderationManager, DiscordService discordService, Config config) {
+        this(moderationManager, discordService, config, false);
+    }
+
+    public CommandInterceptor(
+            ModerationManager moderationManager,
+            DiscordService discordService,
+            Config config,
+            boolean moderationUnavailable
+    ) {
         this.moderationManager = moderationManager;
         this.discordService = discordService;
         this.config = config;
+        this.moderationUnavailable = moderationUnavailable;
     }
 
     @EventHandler
@@ -59,7 +71,13 @@ public class CommandInterceptor implements Listener {
             return;
         }
 
-        if(!List.of("create","overlay", "refresh").contains(args[1].toLowerCase())) {
+        if (!List.of("create", "overlay", "refresh").contains(args[1].toLowerCase())) {
+            return;
+        }
+
+        if (moderationUnavailable) {
+            event.setCancelled(true);
+            player.sendMessage(config.getMessages().get(MessageConfig.Message.MODERATION_UNAVAILABLE));
             return;
         }
 
@@ -123,12 +141,13 @@ public class CommandInterceptor implements Listener {
             case UNKNOWN -> {
                 event.setCancelled(true);
 
-                String requestId = moderationManager.createRequest(
-                        player,
-                        message,
-                        url,
-                        hash
-                );
+                String requestId;
+                try {
+                    requestId = moderationManager.createRequest(player, message, url, hash);
+                } catch (IllegalStateException e) {
+                    player.sendMessage(config.getMessages().get(MessageConfig.Message.MODERATION_UNAVAILABLE));
+                    return;
+                }
 
                 if (requestId == null) {
                     player.sendMessage(config.getMessages().get(MessageConfig.Message.REQUEST_LIMIT_REACHED));
@@ -139,12 +158,24 @@ public class CommandInterceptor implements Listener {
                         requestId,
                         player.getName(),
                         message,
-                        url
+                        url,
+                        () -> runOnMainThread(() -> {
+                            if (player.isOnline()) {
+                                player.sendMessage(config.getMessages().get(MessageConfig.Message.REQUEST_SUBMITTED));
+                            }
+                        }),
+                        () -> runOnMainThread(() -> {
+                            if (player.isOnline()) {
+                                player.sendMessage(config.getMessages().get(MessageConfig.Message.REQUEST_SEND_FAILED));
+                            }
+                        })
                 );
-
-                player.sendMessage(config.getMessages().get(MessageConfig.Message.REQUEST_SUBMITTED));
             }
         }
+    }
+
+    private void runOnMainThread(Runnable task) {
+        Bukkit.getScheduler().runTask(config.getPlugin(), task);
     }
 
     // Gets the url and also validates command partially

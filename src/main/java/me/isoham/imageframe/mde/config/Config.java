@@ -30,6 +30,10 @@ public class Config {
         load();
     }
 
+    public JavaPlugin getPlugin() {
+        return plugin;
+    }
+
     public MessageConfig getMessages() {
         return messages;
     }
@@ -40,5 +44,21 @@ public class Config {
 
     public int getMaxPendingRequestsPerPlayer() {
         return plugin.getConfig().getInt("moderation.max-pending-requests-per-player", 3);
+    }
+
+    public List<String> getModeratorRoleIds() {
+        return readIdList("discord.moderator-role-ids");
+    }
+
+    public List<String> getModeratorUserIds() {
+        return readIdList("discord.moderator-user-ids");
+    }
+
+    private List<String> readIdList(String path) {
+        return plugin.getConfig().getStringList(path).stream()
+                .filter(id -> id != null)
+                .map(String::trim)
+                .filter(id -> !id.isEmpty())
+                .toList();
     }
 }

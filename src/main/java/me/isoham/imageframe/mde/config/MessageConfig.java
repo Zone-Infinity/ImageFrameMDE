@@ -27,6 +27,11 @@ public class MessageConfig {
                 "&eYour image request was sent for moderation."
         ),
 
+        REQUEST_SEND_FAILED(
+                "messages.request.send_failed",
+                "&cYour image request could not be sent for moderation. Moderation may be unavailable."
+        ),
+
         REQUEST_ALREADY_PENDING(
                 "messages.request.already_pending",
                 "&6This image is already awaiting moderation. Please wait."
@@ -50,6 +55,11 @@ public class MessageConfig {
         MODERATION_REJECTED(
                 "messages.moderation.rejected",
                 "&cYour image request was rejected by a moderator."
+        ),
+
+        MODERATION_UNAVAILABLE(
+                "messages.moderation.unavailable",
+                "&cImage moderation is currently unavailable. Please try again later."
         ),
 
         URL_NOT_WHITELISTED(

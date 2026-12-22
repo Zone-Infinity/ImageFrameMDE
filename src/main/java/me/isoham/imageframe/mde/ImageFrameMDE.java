@@ -4,6 +4,7 @@
 package me.isoham.imageframe.mde;
 
 import me.isoham.imageframe.mde.config.Config;
+import me.isoham.imageframe.mde.config.StartupValidation;
 import me.isoham.imageframe.mde.discord.DiscordService;
 import me.isoham.imageframe.mde.listeners.CommandInterceptor;
 import me.isoham.imageframe.mde.listeners.ReloadCommand;
@@ -14,6 +15,7 @@ import me.isoham.imageframe.mde.storage.URLRepository;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.time.Duration;
+import java.util.logging.Level;
 
 public final class ImageFrameMDE extends JavaPlugin {
     private DiscordService discordService;
@@ -23,36 +25,75 @@ public final class ImageFrameMDE extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
 
-        String token = getConfig().getString("discord.token");
+        String rawToken = getConfig().getString("discord.token");
         long channelId = getConfig().getLong("discord.channel-id");
 
         Config config = new Config(this);
 
-        try {
-            // Database Service
-            databaseManager = new DatabaseManager(this);
-            URLRepository urlRepository = new URLRepository(databaseManager.getConnection());
-            RequestRepository requestRepository = new RequestRepository(databaseManager.getConnection());
-            getLogger().info("Database initialized");
+        if (StartupValidation.isWhitelistEmpty(config.getImageURLWhitelist())) {
+            getLogger().warning(
+                    "moderation.image-url-whitelist is empty; every image will be blocked."
+            );
+        }
 
-            // Moderation Manager
-            ModerationManager moderationManager = new ModerationManager(this, urlRepository, requestRepository, config);
-            moderationManager.loadStartupCaches();
+        if (StartupValidation.areModeratorRestrictionsEmpty(
+                config.getModeratorRoleIds(),
+                config.getModeratorUserIds()
+        )) {
+            getLogger().warning(
+                    "No moderator restrictions configured; anyone who can see the channel can moderate."
+            );
+        }
 
-            long cutoff = System.currentTimeMillis() - Duration.ofDays(30).toMillis(); // delete pending requests 30 days old
-            requestRepository.deleteOldRequests(cutoff);
+        boolean moderationUnavailable = false;
 
-            // Discord Service
-            discordService = new DiscordService(token, channelId, moderationManager);
-            getLogger().info("Discord bot started.");
+        if (!StartupValidation.isTokenConfigured(rawToken)) {
+            getLogger().severe("Set discord.token in config.yml.");
+            moderationUnavailable = true;
+        }
 
-            // Register event listeners for new/updated images
-            // getServer().getPluginManager().registerEvents(new ImageMapListener(), this);
-            getServer().getPluginManager().registerEvents(new CommandInterceptor(moderationManager, discordService, config), this);
+        if (!moderationUnavailable) {
+            String token = rawToken.trim();
+            try {
+                // Database Service
+                databaseManager = new DatabaseManager(this);
+                URLRepository urlRepository = new URLRepository(databaseManager.getConnection());
+                RequestRepository requestRepository = new RequestRepository(databaseManager.getConnection());
+                getLogger().info("Database initialized");
 
+                // Moderation Manager
+                ModerationManager moderationManager = new ModerationManager(this, urlRepository, requestRepository, config);
+                moderationManager.loadStartupCaches();
+
+                long cutoff = System.currentTimeMillis() - Duration.ofDays(30).toMillis(); // delete pending requests 30 days old
+                requestRepository.deleteOldRequests(cutoff);
+
+                // Discord Service
+                discordService = new DiscordService(this, token, channelId, moderationManager, config);
+                getLogger().info("Discord bot started.");
+
+                // Register event listeners for new/updated images
+                // getServer().getPluginManager().registerEvents(new ImageMapListener(), this);
+                getServer().getPluginManager().registerEvents(
+                        new CommandInterceptor(moderationManager, discordService, config),
+                        this
+                );
+            } catch (Exception e) {
+                getLogger().log(Level.SEVERE, "Failed to start moderation.", e);
+                moderationUnavailable = true;
+            }
+        }
+
+        if (moderationUnavailable) {
+            getLogger().severe("Moderation is unavailable; ImageFrame commands will be blocked.");
+            getServer().getPluginManager().registerEvents(
+                    new CommandInterceptor(null, null, config, true),
+                    this
+            );
+        }
+
+        if (getCommand("mdereload") != null) {
             getCommand("mdereload").setExecutor(new ReloadCommand(config));
-        } catch (Exception e) {
-            getLogger().severe("Failed to start Plugin: " + e.getLocalizedMessage());
         }
     }
 
@@ -67,10 +108,12 @@ public final class ImageFrameMDE extends JavaPlugin {
             discordService.shutdown();
         }
 
-        try {
-            databaseManager.close();
-        } catch (Exception e) {
-            getLogger().severe("Error while closing database : " + e.getLocalizedMessage());
+        if (databaseManager != null) {
+            try {
+                databaseManager.close();
+            } catch (Exception e) {
+                getLogger().severe("Error while closing database : " + e.getLocalizedMessage());
+            }
         }
     }
 

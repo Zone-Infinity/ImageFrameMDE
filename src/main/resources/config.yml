@@ -1,6 +1,11 @@
 discord:
   token: TOKEN
   channel-id: 1234567890123456789
+  # Discord role IDs allowed to approve or reject images.
+  # Leave both lists empty to let anyone who can see the channel moderate.
+  moderator-role-ids: []
+  # Optional Discord user IDs allowed to approve or reject images.
+  moderator-user-ids: []
 
 moderation:
   max-pending-requests-per-player: 3
@@ -16,8 +21,10 @@ moderation:
 messages:
   request:
     submitted: "&eYour image request was sent for moderation."
+    send_failed: "&cYour image request could not be sent for moderation. Moderation may be unavailable."
     already_pending: "&6This image is already awaiting moderation. Please wait."
     limit_reached: "&cYou have too many pending moderation requests."
+    invalid_usage: "&cInvalid Usage"
 
   url:
     rejected: "&cThis image URL has been rejected by moderators."
@@ -25,3 +32,5 @@ messages:
   moderation:
     approved: "&aYour image request has been approved by a moderator."
     rejected: "&cYour image request was rejected by a moderator."
+    unavailable: "&cImage moderation is currently unavailable. Please try again later."
+    not_whitelisted: "&cYour url type isn't whitelisted. Use a discord url."
